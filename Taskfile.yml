@@ -1,0 +1,34 @@
+version: "3"
+vars:
+  RPC_REPO: krpc
+  RPC_OWNER: krpc
+  PROTOBUF_DIR: 'protobuf'
+  PROTO_FILENAME: krpc.proto
+  PROTO_VER:
+    sh: curl -s https://api.github.com/repos/{{ .RPC_OWNER }}/{{ .RPC_REPO }}/releases/latest | jq -r '.tag_name'
+  PROTO_URL:  https://raw.githubusercontent.com/{{ .RPC_OWNER }}/{{ .RPC_REPO }}/{{ .PROTO_VER }}/{{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }}
+
+
+tasks:
+  proto_dir:
+    aliases: ['{{ .PROTOBUF_DIR }}']
+    status:
+      - 'test -d {{ .PROTOBUF_DIR }}'
+    cmds:
+      - mkdir '{{ .PROTOBUF_DIR }}'
+
+  krpc.proto:
+    deps: 
+      - proto_dir
+    cmds:
+      - |
+        wget -O {{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }} {{ .PROTO_URL }}
+        
+  protobuf:
+    deps:
+      - krpc.proto
+    cmds:
+      - >
+        protoc --go_out=. --go_opt=paths=source_relative
+        --go_opt=M{{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }}=github.com/pretty-weed/poyekhali/krpc
+        {{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }}
