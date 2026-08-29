@@ -26,3 +26,6 @@ go.work.sum
 poyekhali
 .vscode
 demos/**
+.poy_tmp/**
+protobuf/**
+**/*.egg-info

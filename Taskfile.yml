@@ -1,15 +1,25 @@
 version: "3"
 vars:
+  TMPDIR: '{{.USER_WORKING_DIR}}/.poy_tmp'
   RPC_REPO: krpc
   RPC_OWNER: krpc
-  PROTOBUF_DIR: 'protobuf'
+  PROTOBUF_DIR: '{{ .TASKFILE_DIR }}/protobuf'
   PROTO_FILENAME: krpc.proto
+  FETCHED_FILE: '{{ .TMPDIR }}/{{ .PROTO_FILENAME }}'
+  GEN_PROTO: '{{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }}'
+  GOMOD:
+    sh: go list -m
   PROTO_VER:
     sh: curl -s https://api.github.com/repos/{{ .RPC_OWNER }}/{{ .RPC_REPO }}/releases/latest | jq -r '.tag_name'
-  PROTO_URL:  https://raw.githubusercontent.com/{{ .RPC_OWNER }}/{{ .RPC_REPO }}/{{ .PROTO_VER }}/{{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }}
+  PROTO_URL:  https://raw.githubusercontent.com/{{ .RPC_OWNER }}/{{ .RPC_REPO }}/{{ .PROTO_VER }}/protobuf/{{ .PROTO_FILENAME }}
 
 
 tasks:
+  tmpdir:
+    generates:
+      - '{{ .TMPDIR }}'
+    cmds:
+      - mkdir -p '{{ .TMPDIR }}'
   proto_dir:
     aliases: ['{{ .PROTOBUF_DIR }}']
     status:
@@ -17,18 +27,38 @@ tasks:
     cmds:
       - mkdir '{{ .PROTOBUF_DIR }}'
 
-  krpc.proto:
-    deps: 
+  clear-dir:
+    deps:
       - proto_dir
+    status:
+      - '[ ! "$(ls -A {{ .PROTOBUF_DIR }})" ]'
+    cmds:
+      - find '{{ .PROTOBUF_DIR }}' -mindepth 1 -delete
+    
+
+  krpc.proto:
+    deps:
+      - tmpdir
+      - proto_dir
+      - clear-dir
     cmds:
       - |
-        wget -O {{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }} {{ .PROTO_URL }}
-        
-  protobuf:
+        wget -O {{ .FETCHED_FILE }} {{ .PROTO_URL }}
+
+  prep-protoc:
     deps:
       - krpc.proto
     cmds:
       - >
-        protoc --go_out=. --go_opt=paths=source_relative
-        --go_opt=M{{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }}=github.com/pretty-weed/poyekhali/krpc
-        {{ .PROTOBUF_DIR }}/{{ .PROTO_FILENAME }}
+        protobuf-prepper {{ .FETCHED_FILE }}
+        --out_file {{ .GEN_PROTO }}
+        github.com/pretty-weed/poyekhali/pkg/krpc 
+
+  protobuf:
+    deps:
+      - krpc.proto
+      - prep-protoc
+    cmds:
+      - >
+        protoc --proto_path={{ .PROTOBUF_DIR }} --go_out=pkg/krpc --go_opt=paths=source_relative
+        {{ .GEN_PROTO }}

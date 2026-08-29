@@ -9,6 +9,7 @@ require (
 	github.com/clipperhouse/uax29/v2 v2.2.0 // indirect
 	github.com/gdamore/tcell/v3 v3.0.5 // indirect
 	github.com/mitchellh/go-wordwrap v1.0.1 // indirect
+	github.com/yoheimuta/go-protoparser/v4 v4.14.2 // indirect
 	golang.org/x/image v0.34.0 // indirect
 )
 
